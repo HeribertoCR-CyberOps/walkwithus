@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+**Hardening: Trusted Types enforced on every page.**
+- CSP adds `require-trusted-types-for 'script'; trusted-types wwu-sw`. DOM-XSS sinks (`innerHTML`, script URLs, ...) now refuse plain strings in browsers that support Trusted Types, so a future injection bug fails closed instead of running script on staff pages that show callback numbers.
+- The service worker registers through the single allowed policy `wwu-sw`, which accepts exactly `/sw.js`. Service-worker cache `wwu-v15`.
+- Tests: e2e asserts both directives. Mutation-checked: registering the service worker with a plain string makes the browser suite fail (Chromium).
+- Dev tooling: `wrangler` 4.173.1 closes GHSA-37g9-w4hg-h9qr (`ws` DoS in the local dev server; not shipped).
+
 ## 1.5.0 — 2026-11-03
 **Organizations run their own programs: staff sign in with Google, and only the operator uses a Cloudflare seat.**
 - **Google sign-in for program staff (leads, admins, coordinators).**

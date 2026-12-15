@@ -236,5 +236,10 @@ async function render() {
 }
 
 addEventListener("online", chrome); addEventListener("offline", chrome);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+// Trusted Types (CSP require-trusted-types-for 'script'): the service-worker URL is this page's only script-URL sink.
+// The one policy the CSP allows ("wwu-sw") accepts exactly "/sw.js"; any other URL throws instead of loading.
+const swPolicy = window.trustedTypes && window.trustedTypes.createPolicy("wwu-sw", {
+  createScriptURL: (u) => { if (u !== "/sw.js") throw new TypeError("unexpected script URL"); return u; },
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register(swPolicy ? swPolicy.createScriptURL("/sw.js") : "/sw.js").catch(() => {});
 render();

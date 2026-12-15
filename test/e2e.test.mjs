@@ -203,6 +203,9 @@ test("static pages carry a strict CSP and no third-party origins", async () => {
   const csp = r.headers.get("content-security-policy") || "";
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /connect-src 'self'/);
+  // Trusted Types: DOM-XSS sinks (innerHTML, script URLs, ...) refuse plain strings; only the service-worker policy exists.
+  assert.match(csp, /require-trusted-types-for 'script'/);
+  assert.match(csp, /trusted-types wwu-sw(;|$)/);
   assert.match(r.headers.get("permissions-policy") || "", /geolocation=\(\)/);
   const html = await r.text();
   assert.ok(!/https?:\/\/(?!www\.openstreetmap|www\.schools|advocatesfor)/.test(html.replace(/href="tel:[^"]+"/g, "")), "no external URLs in shell");

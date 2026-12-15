@@ -29,6 +29,7 @@ Zero runtime dependencies in the Worker. CI pins every GitHub Action to a commit
 | Spam / flooding | Exhaust coordinators or the database | Rate limits per network (IPv4 address, IPv6 /64) and per callback number, with daily-salted keyed hashes; refused requests cost a read, not a write; per-program daily ceilings enforced atomically in the database; no walk requests until a program has a coordinator and two approved adults; demo programs store nothing; recommended WAF rate-limit rule at the edge (docs/DEPLOY.md §2). |
 | Insider tampering with history | Hide an action | Append-only hash chain; UPDATE/DELETE blocked; `UNIQUE(prev)` prevents forks; verified hourly by maintenance and on demand. |
 | Third-party tracking | Profile families | No third-party requests at all; strict CSP; `Permissions-Policy` denies geolocation/camera/mic. |
+| Script injection (XSS) on a staff or family page | Read callback numbers or act as a coordinator | `script-src 'self'` with no inline script; every page builds its DOM with text nodes, never HTML strings; **Trusted Types enforced** (`require-trusted-types-for 'script'`), so an injection sink given a plain string throws instead of running. The only policy, `wwu-sw`, accepts exactly `/sw.js`. |
 
 ## Out of scope
 Physical safety of volunteers and students is the responsibility of the organization running the program. This software is not an emergency service.
