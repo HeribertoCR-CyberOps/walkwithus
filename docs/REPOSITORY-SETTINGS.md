@@ -21,6 +21,8 @@ Settings that live in GitHub, not in files. Apply once per repository, including
   - `e2e (Workers runtime + D1)`
   - `browser (11 languages, RTL, offline)`
   - `analyze (javascript-typescript)`
+  - `browser-webkit (Safari engine, every iOS browser)`
+  - `review` (dependency review: blocks a pull request that adds a known-vulnerable or disallowed-license dependency)
 - **Require code scanning results**: CodeQL, alerts *High or higher* block.
 
 ## Settings → Rules → Rulesets → New tag ruleset "releases"
