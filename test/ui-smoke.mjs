@@ -178,7 +178,9 @@ for (const [code, dir] of [["en", "ltr"], ["es", "ltr"], ["ar", "rtl"]]) {
       try {
         await pg.goto(B + path); await pg.waitForSelector(ready, { timeout: 15000 });
         assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "horizontal scroll at 320 px");
-        await pg.addScriptTag({ content: AXE });
+        // Evaluated through Playwright's debugger channel, not a <script> element: the page enforces Trusted Types, and
+        // WebKit keeps enforcing them even with bypassCSP, so an injected script tag would be (rightly) refused.
+        await pg.evaluate(AXE);
         const v = await pg.evaluate(async () => (await axe.run(document, { runOnly: { type: "tag",
           values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((x) => `${x.id}(${x.nodes.length})`));
         assert.deepEqual(v, [], "axe violations");
