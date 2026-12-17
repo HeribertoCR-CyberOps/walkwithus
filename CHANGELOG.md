@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+**Operations: every deploy is verifiable.**
+- `npm run verify:deploy -- https://<host>` (`scripts/verify-deploy.mjs`, no dependencies, read-only): proves the live site serves
+  this checkout byte for byte, sends every header `public/_headers` promises (as the edge applies them), keeps HSTS at one year
+  or more, and matches the 1.5 sign-in layout (staff pages not behind Access; operator API refuses anonymous requests).
+- `docs/DEPLOY.md` now targets the operator config (`wrangler.local.jsonc`) throughout; plain `npx wrangler deploy` would ship the
+  template's placeholders. New section 8: verification, zone-level HSTS, finishing the 1.4 → 1.5 Access layout, rollback.
+- Tests: the check passes against the real local Worker, catches a tampered file and a weakened CSP, and its Access-layout
+  verdicts are exercised against a simulated edge (an operator API that answers anonymously always fails).
+
 **Hardening: Trusted Types enforced on every page.**
 - CSP adds `require-trusted-types-for 'script'; trusted-types wwu-sw`. DOM-XSS sinks (`innerHTML`, script URLs, ...) now refuse plain strings in browsers that support Trusted Types, so a future injection bug fails closed instead of running script on staff pages that show callback numbers.
 - The service worker registers through the single allowed policy `wwu-sw`, which accepts exactly `/sw.js`. Service-worker cache `wwu-v15`.

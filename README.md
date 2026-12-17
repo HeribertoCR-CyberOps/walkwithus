@@ -35,6 +35,7 @@ You run the program; the software is free. Read [`docs/FOR-ORGANIZATIONS.md`](do
 | `public/` | Static app (no framework, no third-party code): family, volunteer, coordinator pages, service worker, 11 languages |
 | `test/` | End-to-end tests against the real Workers runtime + browser checks |
 | `scripts/monitor.mjs` | External availability probe (also run by the `monitor` workflow) |
+| `scripts/verify-deploy.mjs` | Post-deploy check: live site serves this checkout byte for byte, with every promised security header and the 1.5 sign-in layout (`npm run verify:deploy -- https://<host>`) |
 | `docs/` | Blueprint, audit, SLO, deployment, organization guide, volunteer briefing, translations |
 | `wrangler.jsonc` | Template config for your own deployment |
 | `wrangler.local.jsonc` | Your own deployment config (untracked): copy `wrangler.jsonc`, fill in your D1 id, Access AUD/team and route. `npm run deploy:operator` uses it. |
