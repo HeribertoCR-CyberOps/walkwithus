@@ -16,6 +16,7 @@
     "deploy:operator": "wrangler deploy -c wrangler.local.jsonc",
     "db:migrate:operator": "wrangler d1 migrations apply walkwithus --remote -c wrangler.local.jsonc",
     "monitor": "node scripts/monitor.mjs",
+    "verify:deploy": "node scripts/verify-deploy.mjs",
     "test:property": "node --test test/property.test.ts",
     "test:outcomes": "node --test test/outcomes.test.mjs",
     "test:migrations": "node --test test/migrations.test.mjs",

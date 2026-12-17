@@ -4,10 +4,12 @@
 // Coordinator identity uses genuine RS256 JWTs signed by a test key; production code has no bypass.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, execFileSync, spawnSync } from "node:child_process";
 import { generateKeyPairSync, sign, randomBytes, randomUUID, createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { writeFileSync, rmSync, openSync, readFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, rmSync, openSync, readFileSync, mkdirSync, cpSync, mkdtempSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as pjoin } from "node:path";
 
 process.env.CI = "1"; process.env.WRANGLER_SEND_METRICS = "false";
 const PORT = 8799, BASE = `http://127.0.0.1:${PORT}`, PERSIST = ".wrangler/test-state";
@@ -1167,3 +1169,56 @@ test("production defaults: invite-only programs, staff pages ignore Access token
   assert.equal(ready.status, 503); assert.ok(ready.j.problems.includes("test_overrides_set"), "test-only key overrides are flagged outside the test suite");
   assert.equal(ready.j.checks.self_serve_signup, false);
 });
+
+// ── Deploy verification (scripts/verify-deploy.mjs): the same tool the operator runs against production after a deploy ──
+test("verify-deploy: _headers rules, the HSTS floor and the sign-in layout verdicts", async () => {
+  const vd = await import("../scripts/verify-deploy.mjs");
+  const rules = vd.parseHeadersFile(readFileSync("public/_headers", "utf8"));
+  assert.equal(vd.expectedHeaders(rules, "/c.html").get("cache-control"), "no-store, no-transform", "! detaches, then the path value applies");
+  assert.match(vd.expectedHeaders(rules, "/").get("cache-control"), /no-transform/);
+  assert.match(vd.expectedHeaders(rules, "/").get("content-security-policy"), /require-trusted-types-for 'script'/);
+  assert.equal(vd.hstsMaxAge("max-age=15552000"), 15552000);
+  const exp = new Map([["strict-transport-security", "max-age=63072000; includeSubDomains"]]);
+  assert.equal(vd.compareHeaders(exp, new Headers({ "strict-transport-security": "max-age=15552000" })).problems.length, 1, "under one year fails");
+  const yr = vd.compareHeaders(exp, new Headers({ "strict-transport-security": "max-age=31536000" }));
+  assert.deepEqual([yr.problems.length, yr.notes.length], [0, 1], "one year passes, with a note that the edge value differs");
+  assert.ok(vd.isStaffPath("/c.html") && vd.isStaffPath("/api/c/me") && !vd.isStaffPath("/contact"));
+  assert.ok(vd.isOperatorPath("/op") && vd.isOperatorPath("/api/op/programs") && !vd.isOperatorPath("/open"));
+
+  // Simulated edge: the local build, except Cloudflare Access in front of the staff page and API, and (second run) an
+  // operator API that answers anonymously. Only verdicts are asserted; no network.
+  const gate = (u) => new Response(null, { status: 302, headers: { location: `https://team.cloudflareaccess.com/cdn-cgi/access/login/${u.host}` } });
+  const local = (u) => fetch(BASE + u.pathname + u.search, { redirect: "manual" });
+  const edge = (opApi) => async (url) => { const u = new URL(url);
+    if (vd.isStaffPath(u.pathname)) return gate(u);
+    if (u.pathname === "/api/op/programs") return opApi(u);
+    return local(u); };
+  const first = await vd.verify("https://walk.example.org", "public", { fetchImpl: edge(local) });
+  const byName = (r, n) => r.checks.find((c) => c.name.startsWith(n));
+  assert.equal(byName(first, "/c.html").state, "fail", "staff page behind Access fails");
+  assert.equal(byName(first, "/api/c/me").state, "fail", "staff API behind Access fails");
+  assert.equal(byName(first, "/api/op/programs").state, "pass", "Worker refusal (401 access_required) passes with a note");
+  const open = await vd.verify("https://walk.example.org", "public", { fetchImpl: edge(() => new Response("{}", { status: 200 })) });
+  assert.equal(byName(open, "/api/op/programs").state, "fail", "an operator API answering anonymously always fails");
+  const gatedOp = await vd.verify("https://walk.example.org", "public", { fetchImpl: edge(gate) });
+  assert.equal(byName(gatedOp, "/api/op/programs").state, "pass", "Access in front of the operator API passes");
+});
+
+test("verify-deploy: the local build matches this checkout byte for byte, and tampering is caught", () => {
+  const run = (dir) => spawnSync(process.execPath, ["scripts/verify-deploy.mjs", BASE, "--public-dir", dir], { encoding: "utf8", timeout: 120000 });
+  const good = run("public");
+  assert.equal(good.status, 0, `expected a clean match:\n${good.stdout.split("\n").filter((l) => !l.startsWith("PASS")).join("\n")}`);
+  assert.equal(JSON.parse(good.stdout.trim().split("\n").pop()).failed, 0);
+  // A checkout that differs from what is served: one changed stylesheet byte and a weakened CSP promise.
+  const dir = mkdtempSync(pjoin(tmpdir(), "wwu-verify-"));
+  try {
+    cpSync("public", dir, { recursive: true });
+    appendFileSync(pjoin(dir, "app.css"), "\n");
+    writeFileSync(pjoin(dir, "_headers"), readFileSync(pjoin(dir, "_headers"), "utf8").replace("trusted-types wwu-sw", "trusted-types other"));
+    const bad = run(dir);
+    assert.equal(bad.status, 1, "drift exits 1");
+    assert.match(bad.stdout, /FAIL\s+\/app\.css\s+content differs/);
+    assert.match(bad.stdout, /content-security-policy is ".*trusted-types wwu-sw" \(expected ".*trusted-types other"\)/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
