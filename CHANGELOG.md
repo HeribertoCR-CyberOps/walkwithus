@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+**Docs: SECURITY.md matches 1.5.**
+- Supported versions: 1.5.x (was 1.1.x).
+- Threat model, compromised coordinator account: describes the 1.5.0 Google sign-in (staff no longer sign in through Cloudflare Access; the operator console still does), and states that the Worker does not check for 2-Step Verification on staff Google accounts.
+
 **Operations: every deploy is verifiable.**
 - `npm run verify:deploy -- https://<host>` (`scripts/verify-deploy.mjs`, no dependencies, read-only): proves the live site serves
   this checkout byte for byte, sends every header `public/_headers` promises (as the edge applies them), keeps HSTS at one year
